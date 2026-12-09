@@ -61,11 +61,13 @@ for suite in "${suites[@]}"; do
         exit 2
     fi
     # Collect test names defined by this suite (functions beginning with test_).
-    before="$(declare -F | awk '{print $3}' | grep '^test_' | sort || true)"
+    # LC_ALL=C on both sort and comm: they must agree on the order, and in a
+    # UTF-8 locale some coreutils (uutils) collate in sort but not in comm.
+    before="$(declare -F | awk '{print $3}' | grep '^test_' | LC_ALL=C sort || true)"
     # shellcheck source=/dev/null
     source "$file"
-    after="$(declare -F | awk '{print $3}' | grep '^test_' | sort || true)"
-    mapfile -t names < <(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
+    after="$(declare -F | awk '{print $3}' | grep '^test_' | LC_ALL=C sort || true)"
+    mapfile -t names < <(LC_ALL=C comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
 
     for name in "${names[@]}"; do
         [[ -n "$filter" && "$name" != *"$filter"* ]] && continue

@@ -26,18 +26,40 @@ fetch() {
     curl -fsSL --max-time 30 "$API/$1/"
 }
 
+usage() {
+    sed -n '3,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+# Each vendor is fetched and checked on its own. In one pipeline a failed first
+# fetch was masked by a successful second one, giving a table with a vendor
+# missing that --check called "stale" and a rewrite would have embedded.
 generate() {
-    {
-        fetch ubuntu | jq -r '.result.releases[]
+    local ubuntu debian
+    ubuntu="$(fetch ubuntu | jq -r '.result.releases[]
             | select(.name | test("^(1[6-9]|2[0-9])\\."))
-            | "ubuntu:\(.name)|\(.eolFrom)|\(.eoesFrom // .eolFrom)"'
-        fetch debian | jq -r '.result.releases[]
+            | "ubuntu:\(.name)|\(.eolFrom)|\(.eoesFrom // .eolFrom)"')" || return 1
+    debian="$(fetch debian | jq -r '.result.releases[]
             | select((.name | tonumber) >= 9)
-            | "debian:\(.name)|\(.eoasFrom)|\(.eolFrom)"'
-    } | sort -t'|' -k1,1V | sed 's/^/    "/; s/$/"/'
+            | "debian:\(.name)|\(.eoasFrom)|\(.eolFrom)"')" || return 1
+    [[ -n "$ubuntu" && -n "$debian" ]] || return 1
+    printf '%s\n' "$ubuntu" "$debian" | sort -t'|' -k1,1V | sed 's/^/    "/; s/$/"/'
 }
 
 main() {
+    local check=false
+    case "${1:-}" in
+        "") ;;
+        --check) check=true ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "unknown argument: $1 (see --help)" >&2
+            exit 2
+            ;;
+    esac
+
     local table block
     table="$(generate)" || {
         echo "could not fetch lifecycle data" >&2
@@ -57,8 +79,12 @@ main() {
 
     local current
     current="$(sed -n '/^# BEGIN EOL TABLE/,/^# END EOL TABLE/p' "$TARGET")"
+    [[ -n "$current" ]] || {
+        echo "no EOL table markers found in $TARGET" >&2
+        exit 2
+    }
 
-    if [[ "${1:-}" == "--check" ]]; then
+    if $check; then
         if [[ "$current" == "$block" ]]; then
             echo "EOL table is current."
             exit 0
@@ -68,14 +94,19 @@ main() {
         exit 1
     fi
 
-    local tmp
-    tmp="$(mktemp)"
-    awk -v block="$block" '
+    TMP_FILE="$(mktemp)" || {
+        echo "mktemp failed" >&2
+        exit 2
+    }
+    trap 'rm -f "$TMP_FILE"' EXIT
+    if ! awk -v block="$block" '
         /^# BEGIN EOL TABLE/ { print block; skip = 1; next }
         /^# END EOL TABLE/   { skip = 0; next }
         !skip                { print }
-    ' "$TARGET" >"$tmp" && cat "$tmp" >|"$TARGET"
-    rm -f "$tmp"
+    ' "$TARGET" >"$TMP_FILE" || ! cat "$TMP_FILE" >|"$TARGET"; then
+        echo "could not rewrite $TARGET" >&2
+        exit 2
+    fi
     echo "Updated the EOL table in vps-audit.sh ($(printf '%s\n' "$table" | wc -l) entries)."
 }
 

@@ -42,6 +42,56 @@ test_cli_unknown_option_exits_one() {
     assert_contains "$OUT" "Unknown option: --no-such-flag" || return 1
 }
 
+# Regression: a mistyped flag printed the whole help after the error, on stdout,
+# which scrolled the one line that mattered off the screen and fed sixty lines
+# of help to whatever was reading the pipe.
+test_cli_unknown_option_points_to_help_instead_of_printing_it() {
+    local out err
+    out="$("$AUDIT_SCRIPT" --no-such-flag 2>/dev/null)"
+    err="$("$AUDIT_SCRIPT" --no-such-flag 2>&1 >/dev/null)"
+    assert_eq "" "$out" "a usage error must not write to stdout" || return 1
+    assert_contains "$err" "Unknown option: --no-such-flag" || return 1
+    assert_contains "$err" "--help" || return 1
+    assert_not_contains "$err" "Check Categories" || return 1
+}
+
+# Regression: "--format=json" was rejected as an unknown option although
+# "--format json" worked.
+test_cli_long_options_accept_the_equals_form() {
+    run_audit --checks=ssh --format=json --disk-warn=70 --dry-run
+    assert_status 0 "$STATUS" "$OUT" || return 1
+    assert_contains "$OUT" "[x] ssh" || return 1
+    assert_contains "$OUT" "[ ] firewall" || return 1
+    run_audit --format=xml
+    assert_status 1 "$STATUS" || return 1
+    assert_contains "$OUT" "Invalid format: xml" || return 1
+    run_audit --output=
+    assert_status 1 "$STATUS" || return 1
+    assert_contains "$OUT" "requires an argument" || return 1
+}
+
+# Regression: the runner sorted test names in the user's locale and compared
+# them with comm, which reads byte order in some coreutils (uutils, the default
+# on recent Ubuntu). Under en_US.UTF-8 that printed "comm: file 1 is not in
+# sorted order" and made test discovery depend on luck.
+test_runner_lists_tests_without_warnings() {
+    # The script under test exports LC_ALL=C, which hides the problem: run the
+    # runner in a real locale, as a contributor's terminal does.
+    local err loc="" candidate
+    while IFS= read -r candidate; do
+        case "$candidate" in
+            C | C.* | POSIX) ;;
+            *.utf8 | *.UTF-8)
+                loc="$candidate"
+                break
+                ;;
+        esac
+    done < <(locale -a 2>/dev/null)
+    [[ -n "$loc" ]] || return 77 # no UTF-8 locale installed: nothing to tell apart
+    err="$(LC_ALL="$loc" "$TESTS_DIR/run.sh" -l 2>&1 >/dev/null)"
+    assert_eq "" "$err" "tests/run.sh -l wrote to stderr" || return 1
+}
+
 test_cli_option_missing_value_exits_one() {
     local flag
     for flag in -o -f --checks --disk-warn; do

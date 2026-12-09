@@ -1548,8 +1548,18 @@ Report bugs to: https://github.com/tomtom215/vps-audit/issues
 EOF
 }
 
+# One line on stderr after a usage error. The full help would push the error
+# itself off the screen and land on stdout, in whatever is reading the pipe.
+usage_hint() {
+    printf "Try '%s --help' for the list of options.\n" "$0" >&2
+}
+
 parse_args() {
     while [[ $# -gt 0 ]]; do
+        # Accept --option=value as well as --option value.
+        if [[ "$1" == --*=* ]]; then
+            set -- "${1%%=*}" "${1#*=}" "${@:2}"
+        fi
         case $1 in
             -h | --help)
                 usage
@@ -1671,12 +1681,12 @@ parse_args() {
                 ;;
             -*)
                 log_error "Unknown option: $1"
-                usage
+                usage_hint
                 exit 1
                 ;;
             *)
                 log_error "Unexpected argument: $1"
-                usage
+                usage_hint
                 exit 1
                 ;;
         esac

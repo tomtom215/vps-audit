@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/). `vps-audit.sh --version` shows the
 version; the `VERSION` constant in the script is the single source of truth.
 
+## [Unreleased]
+
+### Added
+
+- Long options accept `--option=value` as well as `--option value`
+  (`--format=json`, `--checks=ssh,firewall`, `--output=DIR`, the thresholds).
+
+### Changed
+
+- A usage error (unknown option, unexpected argument) prints the error and a
+  one-line pointer to `--help` on stderr. It used to print the whole help on
+  stdout after the error, which scrolled the error away and put help text into
+  whatever was reading the pipe. The exit status is still 1.
+
+### Fixed
+
+- `tests/run.sh` no longer prints `comm: file 1 is not in sorted order` in a
+  UTF-8 locale on systems whose coreutils are uutils (the default on recent
+  Ubuntu): test names are now sorted and compared under `LC_ALL=C`.
+- `tools/update-eol-table.sh` rejects unknown arguments (a mistyped `--check`
+  used to rewrite the table) and treats a failed fetch for either vendor as an
+  error instead of producing a table with that vendor's rows missing.
+- `tests/matrix.sh` rejects unknown options and a missing or non-numeric `-j`
+  with a message and exit status 2.
+- README lists every command the script requires; CONTRIBUTING notes the
+  `python3-venv` package that `python3 -m venv` needs on Debian and Ubuntu.
+
 ## [2.5.0] - 2026-10-03
 
 A correctness, accuracy and polish release. Each fix to the audit's behaviour

@@ -15,6 +15,11 @@ pip install --require-hashes -r .github/requirements-lint.txt
 # actionlint (only needed if you touch workflows): https://github.com/rhysd/actionlint
 ```
 
+On Debian and Ubuntu `python3 -m venv` fails with "ensurepip is not available"
+until the `python3-venv` package is installed; the error message prints the exact
+`apt install` command for your Python version. Remove the half-made `.venv`
+directory and run the two commands again afterwards.
+
 ## The loop
 
 ```bash
@@ -106,14 +111,14 @@ test_my_check_flags_the_bad_state() {
   `tests/container/scenarios.sh` instead.
 - Tests must work on Bash 4.4 and later: no `declare -g`, `local -n`, or
   `[[ -v ]]`.
-- Each file under `tests/` starts with `# shellcheck shell=bash disable=...`
-  naming only the codes it needs. They are structural to the harness, not
+- Each test suite (`tests/test_*.sh`) and `tests/lib.sh` starts with
+  `# shellcheck shell=bash disable=...` naming only the codes it needs. They are structural to the harness, not
   excuses: `SC2034`/`SC2154` (variables the sourced `vps-audit.sh` reads or sets,
   which ShellCheck cannot see), `SC2016` (a stub body is code held in single
   quotes) and `SC2329` (`test_*` functions and stubs are called by name). The
-  scripts that are not tests (`vps-audit.sh`, `tests/matrix.sh`,
+  scripts that are not tests (`vps-audit.sh`, `tests/run.sh`, `tests/matrix.sh`,
   `tests/container/`, `tools/`) have no file-level exemptions, only a few
-  single-line ones that each say why.
+  single-line ones.
 
 ## Commits and pull requests
 

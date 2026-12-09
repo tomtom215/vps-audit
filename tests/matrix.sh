@@ -64,7 +64,7 @@ else
 fi
 
 usage() {
-    sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 safe_name() {
@@ -242,13 +242,21 @@ main() {
                 ;;
             -l | --list) list=true ;;
             -j)
-                jobs="${2:?-j needs a number}"
+                [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]*$ ]] || {
+                    echo "-j needs a positive number" >&2
+                    exit 2
+                }
+                jobs="$2"
                 shift
                 ;;
             --run-one)
                 shift
                 run_one "$@"
                 exit 0
+                ;;
+            -*)
+                echo "unknown option: $1 (see -h)" >&2
+                exit 2
                 ;;
             *) filters+=("$1") ;;
         esac
