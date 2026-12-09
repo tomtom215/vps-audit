@@ -55,8 +55,8 @@ curl -fsSLO https://raw.githubusercontent.com/tomtom215/vps-audit/main/vps-audit
 
 - Linux, run as **root** (`sudo`), with **Bash 4.0 or newer**. Alpine ships without
   Bash: `apk add bash`.
-- Standard tools every server has (`grep`, `awk`, `sed`, `find`, `stat`, `date`,
-  `hostname`). Everything else is optional and the audit degrades gracefully
+- Standard tools every server has (`grep`, `awk`, `sed`, `cut`, `find`, `stat`,
+  `mktemp`, `hostname`, `uname`, `date`). Everything else is optional and the audit degrades gracefully
   without it: `ss`, `sshd`, `nft`/`iptables`/`ufw`/`firewall-cmd`, `sysctl`,
   `journalctl`, `docker`, `curl` (public IP lookup only).
 
